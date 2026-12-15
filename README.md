@@ -113,4 +113,3 @@ cd ~/FaceTrack_IOT_EDGE_COMPUTING-http/detect_and_crop && source venv/bin/activa
 - **Ánh sáng**: Đảm bảo vị trí đặt Pi có đủ ánh sáng để nhận diện khuôn mặt chính xác nhất.
 
 ---
-*Phát triển bởi Đội ngũ AIoT Project. Chúc bạn hoàn thành đồ án xuất sắc!*
