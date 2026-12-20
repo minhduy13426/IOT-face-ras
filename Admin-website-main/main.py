@@ -19,7 +19,6 @@ import numpy as np
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from pgvector.psycopg2 import register_vector
-from deepface import DeepFace
 import shutil
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -34,7 +33,7 @@ from jose import jwt, JWTError
 from passlib.context import CryptContext
 
 os.environ["TF_USE_LEGACY_KERAS"] = "1"
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
 # ─────────────────────────────────────────────
 # CẤU HÌNH
@@ -43,11 +42,13 @@ load_dotenv()
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_NAME = os.getenv("DB_NAME", "postgres")
 DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASS", "123456")
+DB_PASS = os.getenv("DB_PASS", "")
 DB_PORT = os.getenv("DB_PORT", "5432")
 
 # JWT Configuration
-SECRET_KEY             = os.getenv("JWT_SECRET_KEY", "facedf-super-secret-key-change-in-production")
+SECRET_KEY             = os.getenv("JWT_SECRET_KEY", "")
+if len(SECRET_KEY) < 32 or SECRET_KEY == "your_jwt_secret_key_here":
+    raise RuntimeError("Set JWT_SECRET_KEY to a random secret of at least 32 characters in .env")
 ALGORITHM              = "HS256"
 ACCESS_TOKEN_EXPIRE    = 60  # phút
 
@@ -57,7 +58,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Bearer token
 bearer_scheme = HTTPBearer()
 
-UPLOAD_DIR = "student_images"
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "student_images")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = FastAPI(title="FaceDF Admin Web API — Multi-Tenant")
@@ -485,28 +486,45 @@ async def register_student(
         conn.close()
 
     # Lưu ảnh và trích xuất vector
+    if not student_id or student_id in (".", "..") or any(c in student_id for c in ("/", chr(92), ":")):
+        raise HTTPException(status_code=400, detail="Mã sinh viên không hợp lệ")
     student_dir = os.path.join(UPLOAD_DIR, str(tenant_id), student_id)
     os.makedirs(student_dir, exist_ok=True)
 
     vectors = []
     processed_count = 0
 
-    for img in images:
-        file_path = os.path.join(student_dir, img.filename)
+    for index, img in enumerate(images):
+        file_path = os.path.join(student_dir, f"image_{index:02d}.jpg")
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(img.file, buffer)
         try:
-            results = DeepFace.represent(img_path=file_path, model_name="Facenet512", enforce_detection=True)
-            vectors.append(results[0]["embedding"])
+            import cv2
+            from tensorflow import lite as tflite
+            _model_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "FaceTrack_IOT_EDGE_COMPUTING", "detect_and_crop", "facenet512_int8.tflite")
+            _model_path = os.getenv("FACENET_INT8_PATH", _model_path)
+            _interp = tflite.Interpreter(model_path=_model_path)
+            _interp.allocate_tensors()
+            _in_det = _interp.get_input_details()[0]
+            _out_det = _interp.get_output_details()[0]
+            _img = cv2.imread(file_path)
+            _img = cv2.resize(_img, (160, 160))
+            _img = (cv2.cvtColor(_img, cv2.COLOR_BGR2RGB).astype(np.float32) - 127.5) / 128.0
+            if _in_det['dtype'] == np.int8:
+                _s, _z = _in_det['quantization']
+                _inp = np.clip(np.round(_img / _s + _z), -128, 127).astype(np.int8)
+            else:
+                _inp = _img
+            _interp.set_tensor(_in_det['index'], np.expand_dims(_inp, 0))
+            _interp.invoke()
+            _out = _interp.get_tensor(_out_det['index'])[0]
+            if _out_det['dtype'] == np.int8:
+                _s, _z = _out_det['quantization']
+                _out = (_out.astype(np.float32) - _z) * _s
+            vectors.append(_out.tolist())
             processed_count += 1
-        except Exception:
-            try:
-                results = DeepFace.represent(img_path=file_path, model_name="Facenet512",
-                                              enforce_detection=False, detector_backend="skip")
-                vectors.append(results[0]["embedding"])
-                processed_count += 1
-            except Exception as e2:
-                print(f"Bỏ qua ảnh {img.filename}: {e2}")
+        except Exception as e2:
+            print(f"Bỏ qua ảnh {img.filename}: {e2}")
 
     if processed_count == 0:
         shutil.rmtree(student_dir)
@@ -556,6 +574,8 @@ def delete_student(student_id: str, tenant_id: int = Depends(get_current_tenant)
         conn.close()
 
     # Xóa thư mục ảnh
+    if not student_id or student_id in (".", "..") or any(c in student_id for c in ("/", chr(92), ":")):
+        raise HTTPException(status_code=400, detail="Mã sinh viên không hợp lệ")
     student_dir = os.path.join(UPLOAD_DIR, str(tenant_id), student_id)
     if os.path.exists(student_dir):
         shutil.rmtree(student_dir)
@@ -668,4 +688,4 @@ def update_tenant_shift(req: ShiftUpdateRequest, tenant_id: int = Depends(get_cu
 # MOUNT FRONTEND TĨNH (STATIC FILES)
 # Phải đặt ở cuối cùng để không đè lên các API routes
 # ─────────────────────────────────────────────
-app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+app.mount("/", StaticFiles(directory=os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend"), html=True), name="frontend")

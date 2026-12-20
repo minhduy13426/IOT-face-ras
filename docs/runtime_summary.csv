@@ -1,0 +1,7 @@
+condition,trials,correct,wrong_id,unknown,accuracy_percent
+"Nhìn thẳng, đủ sáng",60,60,0,0,100.0
+Nghiêng trái,40,39,0,1,97.5
+Nghiêng phải,40,39,0,1,97.5
+Thiếu sáng,40,35,0,5,87.5
+Đeo kính,20,17,0,3,85.0
+Tổng cộng,200,190,0,10,95.0

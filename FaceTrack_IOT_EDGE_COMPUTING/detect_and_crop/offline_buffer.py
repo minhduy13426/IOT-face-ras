@@ -14,12 +14,12 @@ except ImportError:
     try:
         from ai_edge_litert.interpreter import Interpreter
     except ImportError:
-        import tensorflow.lite as tflite
+        from tensorflow import lite as tflite
         Interpreter = tflite.Interpreter
 import json
 
 # --- CONFIG ---
-SERVER_URL = "http://192.168.1.2:8001/api/attendance/process"
+SERVER_URL = os.getenv("SERVER_URL", "http://192.168.1.2:8001/api/attendance/process")
 STREAM_PORT = 8080
 
 MIN_FACE_AREA_RATIO = 0.2  # Tăng ngưỡng diện tích để bắt buộc đứng gần
@@ -32,6 +32,7 @@ def get_haar_path(filename):
         "/usr/share/opencv4/haarcascades/",
         "/usr/share/opencv/haarcascades/",
         "/usr/share/opencv4/data/haarcascades/",
+        os.path.dirname(os.path.abspath(__file__)),
         os.path.join(os.getcwd(), "haarcascades/"),
         os.getcwd()
     ]
@@ -241,7 +242,7 @@ while True:
                     
                     if vector is not None:
                         payload = {
-                            "device_id": "Raspi_Door_01",
+                            "device_id": os.getenv("DEVICE_ID", "Raspi_Door_01"),
                             "vector": vector
                         }
                         try:

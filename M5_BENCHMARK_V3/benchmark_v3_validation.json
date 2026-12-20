@@ -1,0 +1,25 @@
+{
+  "validation_groups": 20,
+  "pos_pairs": 200,
+  "neg_pairs": 4750,
+  "fp32": {
+    "threshold": 0.05,
+    "bal_acc": 52.75,
+    "tar_pct": 5.5,
+    "far_pct": 0.0,
+    "frr_pct": 94.5,
+    "precision_pct": 100.0,
+    "f1_pct": 10.43,
+    "roc_auc": 0.8835
+  },
+  "int8": {
+    "threshold": 0.05,
+    "bal_acc": 51.75,
+    "tar_pct": 3.5,
+    "far_pct": 0.0,
+    "frr_pct": 96.5,
+    "precision_pct": 100.0,
+    "f1_pct": 6.76,
+    "roc_auc": 0.8854
+  }
+}

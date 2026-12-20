@@ -1,0 +1,44 @@
+# Local config, secrets, keys
+.env
+.env.*
+!.env.example
+*.env
+*.key
+*.pem
+# Environments and caches
+venv*/
+.venv*/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# Private data and device logs
+dataset*/
+!dataset_audit.json
+student_images/
+_preproc/
+*.sqlite*
+*.db
+*.log
+m4_metrics.csv
+facedf_rpi4_m5*.csv
+*.dump
+# Private reports and old local copies
+*.docx
+*.pdf
+*.xlsx
+~$*
+backup*/
+M5_REPORT_PACKAGE/
+CE334-AIOT-Admin-website-main/
+CE344-AIOT-FaceRecognition-Backend-main/
+# Model duplicates and generated output (canonical pair is in edge/detect_and_crop)
+/*.tflite
+/benchmark_and_quantization/*.tflite
+/benchmark_and_quantization/generated/
+# OS
+.DS_Store
+Thumbs.db
+
+# Public pseudonymized trial log (raw logs remain ignored)
+!docs/runtime_trials.log

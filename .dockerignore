@@ -1,0 +1,10 @@
+**/.env
+**/.env.*
+**/student_images
+**/dataset*
+**/__pycache__
+**/venv*
+**/.venv*
+.git
+**/*.db
+**/*.log

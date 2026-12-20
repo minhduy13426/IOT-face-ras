@@ -1,0 +1,18 @@
+{
+  "trials": 200,
+  "enrolled_participants": 20,
+  "correct": 190,
+  "wrong_id": 0,
+  "unknown": 10,
+  "accuracy_percent": 95.0,
+  "threshold": 0.3,
+  "model_sha256": "0dd2436f085d4ca491325e6aa30873fef231306820e285e0fcccc93a70ae0754",
+  "preprocessing_method": "Haar Cascade (160x160 RGB)",
+  "mean": {
+    "embed_ms": 66.18,
+    "http_ms": 131.13,
+    "e2e_ms": 197.42,
+    "ram_mb": 265.69,
+    "temp_c": 68.45
+  }
+}

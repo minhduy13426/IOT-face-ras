@@ -1,6 +1,9 @@
 import cv2
 import os
 import time
+import csv
+import sqlite3
+from datetime import datetime
 import requests
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -14,16 +17,109 @@ except ImportError:
     try:
         from ai_edge_litert.interpreter import Interpreter
     except ImportError:
-        import tensorflow.lite as tflite
+        from tensorflow import lite as tflite
         Interpreter = tflite.Interpreter
 import json
 
 # --- CONFIG ---
-SERVER_URL = "http://192.168.1.2:8001/api/attendance/process"
+SERVER_URL = os.environ.get("SERVER_URL", "http://192.168.1.2:8001/api/attendance/process")
 STREAM_PORT = 8080
+METRICS_CSV = "m4_metrics.csv"
+OFFLINE_DB = "offline_buffer.db"
+
+def init_offline_db():
+    conn = sqlite3.connect(OFFLINE_DB)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS pending_attendance (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            device_id TEXT NOT NULL,
+            vector_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+def save_offline_record(device_id, vector):
+    conn = sqlite3.connect(OFFLINE_DB)
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn.execute(
+        "INSERT INTO pending_attendance (device_id, vector_json, created_at) VALUES (?, ?, ?)",
+        (device_id, json.dumps(vector), ts)
+    )
+    conn.commit()
+    count = conn.execute("SELECT COUNT(*) FROM pending_attendance").fetchone()[0]
+    conn.close()
+    print(f"[OFFLINE BUFFER] Mat ket noi Server! Da luu vector + timestamp ({ts}) vao SQLite (Dang cho: {count} ban ghi)")
+    return count
+
+def sync_offline_records():
+    conn = sqlite3.connect(OFFLINE_DB)
+    rows = conn.execute("SELECT id, device_id, vector_json, created_at FROM pending_attendance ORDER BY id ASC").fetchall()
+    if not rows:
+        conn.close()
+        return
+    synced = 0
+    for row_id, dev_id, vec_json, ts in rows:
+        try:
+            res = requests.post(SERVER_URL, json={"device_id": dev_id, "vector": json.loads(vec_json)}, timeout=5)
+            if res.status_code == 200:
+                conn.execute("DELETE FROM pending_attendance WHERE id = ?", (row_id,))
+                conn.commit()
+                synced += 1
+        except Exception:
+            break
+    conn.close()
+    if synced > 0:
+        print(f"[OFFLINE SYNC] Da ket noi lai Server! Tu dong dong bo bu {synced}/{len(rows)} ban ghi tu SQLite len Server.")
+
+init_offline_db()
 
 MIN_FACE_AREA_RATIO = 0.2  # Tăng ngưỡng diện tích để bắt buộc đứng gần
 HOLD_TIME_SECONDS = 0.3
+
+def get_pi_ram_mb():
+    """Đọc RAM đang sử dụng của tiến trình hiện tại (MB) trên Linux/Pi."""
+    try:
+        with open("/proc/self/status", "r") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return round(int(line.split()[1]) / 1024.0, 1)
+    except Exception:
+        pass
+    return 0.0
+
+def get_pi_temp_c():
+    """Đọc nhiệt độ CPU Raspberry Pi (°C)."""
+    try:
+        with open("/sys/class/thermal/thermal_zone0/temp", "r") as f:
+            return round(int(f.read().strip()) / 1000.0, 1)
+    except Exception:
+        return 0.0
+
+def log_m4_metric(status_str, student_info, embed_ms, http_ms, e2e_ms):
+    """In thông số hiệu năng ra terminal và lưu vào m4_metrics.csv."""
+    ram_mb = get_pi_ram_mb()
+    temp_c = get_pi_temp_c()
+    print(f"[PERF] Embed: {embed_ms:.1f} ms | HTTP+DB: {http_ms:.1f} ms | Tổng E2E: {e2e_ms:.1f} ms | RAM: {ram_mb} MB | Temp: {temp_c}°C")
+    file_exists = os.path.exists(METRICS_CSV)
+    try:
+        with open(METRICS_CSV, "a", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            if not file_exists:
+                writer.writerow(["timestamp", "status", "student", "embed_ms", "http_ms", "e2e_ms", "ram_mb", "temp_c"])
+            writer.writerow([
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                status_str,
+                student_info,
+                round(embed_ms, 2),
+                round(http_ms, 2),
+                round(e2e_ms, 2),
+                ram_mb,
+                temp_c
+            ])
+    except Exception as e:
+        print(f"[PERF] Lỗi ghi CSV: {e}")
 
 # --- HAAR CASCADE (Tìm kiếm đường dẫn trên Pi) ---
 def get_haar_path(filename):
@@ -32,6 +128,7 @@ def get_haar_path(filename):
         "/usr/share/opencv4/haarcascades/",
         "/usr/share/opencv/haarcascades/",
         "/usr/share/opencv4/data/haarcascades/",
+        os.path.dirname(os.path.abspath(__file__)),
         os.path.join(os.getcwd(), "haarcascades/"),
         os.getcwd()
     ]
@@ -237,15 +334,20 @@ while True:
                     # Thay doi hien thi khi dang trich xuat
                     cv2.putText(frame, "Dang trich xuat...", (x, y-10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0,255,255), 2)
                     
+                    t_e2e_start = time.perf_counter()
                     vector = extract_face_vector(face_roi)
+                    embed_ms = (time.perf_counter() - t_e2e_start) * 1000.0
                     
                     if vector is not None:
                         payload = {
-                            "device_id": "Raspi_Door_01",
+                            "device_id": os.getenv("DEVICE_ID", "Raspi_Door_01"),
                             "vector": vector
                         }
+                        t_http_start = time.perf_counter()
                         try:
                             res = requests.post(SERVER_URL, json=payload, timeout=10)
+                            http_ms = (time.perf_counter() - t_http_start) * 1000.0
+                            e2e_ms = (time.perf_counter() - t_e2e_start) * 1000.0
                             data = res.json()
                             raw_msg = data.get('message', '')
                             
@@ -254,15 +356,22 @@ while True:
                                 mssv = data.get('student_id', 'N/A')
                                 last_result = f"Thành công: {name} - {mssv}"
                                 result_color = (0, 255, 0)
+                                log_m4_metric("SUCCESS", f"{mssv} - {name}", embed_ms, http_ms, e2e_ms)
                             else:
                                 last_result = "Không tìm thấy sinh viên"
                                 result_color = (0, 0, 255)
+                                log_m4_metric("UNKNOWN", "N/A", embed_ms, http_ms, e2e_ms)
                             
                             result_id += 1  # Đánh dấu kết quả mới
                             result_time = time.time()
+                            sync_offline_records()
                         except: 
-                            last_result = "Lỗi kết nối Server"
-                            result_color = (0, 0, 255)
+                            http_ms = (time.perf_counter() - t_http_start) * 1000.0
+                            e2e_ms = (time.perf_counter() - t_e2e_start) * 1000.0
+                            pending_cnt = save_offline_record("Raspi_Door_01", vector)
+                            last_result = f"Offline: Da luu ({pending_cnt})"
+                            result_color = (0, 165, 255)
+                            log_m4_metric("NET_ERROR", "N/A", embed_ms, http_ms, e2e_ms)
                             result_id += 1
                             result_time = time.time()
                     else:

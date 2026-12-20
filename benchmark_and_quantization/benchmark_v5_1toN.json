@@ -1,0 +1,6 @@
+{
+  "total_probes": 80,
+  "rank1_top1_no_threshold_pct": 87.5,
+  "accepted_correct_at_0_37_pct": 87.5,
+  "accepted_correct_at_0_305_pct": 83.75
+}

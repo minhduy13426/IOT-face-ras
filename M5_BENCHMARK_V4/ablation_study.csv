@@ -1,0 +1,11 @@
+mode,model,best_threshold,balanced_acc_pct,tar_pct,far_pct,f1_pct,youden_j
+A_Resize_Direct,FP32,0.3,80.24,79.0,18.53,25.53,0.6047
+A_Resize_Direct,INT8,0.29,80.43,78.0,17.14,26.67,0.6086
+B_Haar_Crop,FP32,0.3,88.91,85.5,7.68,46.47,0.7782
+B_Haar_Crop,INT8,0.305,89.58,87.0,7.83,46.65,0.7917
+C_Haar_Crop_Pad10,FP32,0.33,88.51,89.5,12.48,36.83,0.7702
+C_Haar_Crop_Pad10,INT8,0.35,88.12,91.0,14.76,33.61,0.7624
+D_Haar_Align,FP32,0.325,76.45,63.0,10.11,31.27,0.5289
+D_Haar_Align,INT8,0.34,76.84,65.5,11.81,29.37,0.5369
+E_Pi_Pipeline,FP32,0.33,88.51,89.5,12.48,36.83,0.7702
+E_Pi_Pipeline,INT8,0.35,88.12,91.0,14.76,33.61,0.7624

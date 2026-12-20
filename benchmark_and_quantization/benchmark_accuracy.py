@@ -30,12 +30,12 @@ if sys.platform.startswith('win'):
 try:
     from tflite_runtime.interpreter import Interpreter
 except ImportError:
-    import tensorflow.lite as tflite
+    from tensorflow import lite as tflite
     Interpreter = tflite.Interpreter
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODEL_FP32 = os.path.join(BASE_DIR, "facenet512.tflite")
-MODEL_INT8 = os.path.join(BASE_DIR, "benchmark_and_quantization", "facenet512_int8.tflite")
+MODEL_FP32 = os.path.join(BASE_DIR, "FaceTrack_IOT_EDGE_COMPUTING", "detect_and_crop", "facenet512.tflite")
+MODEL_INT8 = os.path.join(BASE_DIR, "FaceTrack_IOT_EDGE_COMPUTING", "detect_and_crop", "facenet512_int8.tflite")
 DATASET_DIR = os.path.join(BASE_DIR, "dataset_test")
 RESULT_JSON = os.path.join(BASE_DIR, "benchmark_and_quantization", "benchmark_accuracy.json")
 

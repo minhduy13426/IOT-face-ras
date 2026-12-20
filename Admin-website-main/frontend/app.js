@@ -824,12 +824,28 @@ async function loadReport(dateStr) {
   const tbody = document.getElementById('report-tbody');
   if (!tbody) return;
 
-  if (!data.details || data.details.length === 0) {
+  let details = data.details;
+  if (!details || details.length === 0) {
+    const attRes = await apiFetch(`/api/attendance?date=${dateStr}`);
+    const list = Array.isArray(attRes.data) ? attRes.data : (attRes.data?.records || []);
+    if (list.length > 0) {
+      details = list.map(r => ({
+        student_id: r.student_id,
+        full_name: r.full_name,
+        status: r.status || 'on_time',
+        check_in_time: r.attendance_type !== 'check_out' ? r.checked_in_at : null,
+        check_out_time: r.attendance_type === 'check_out' ? r.checked_in_at : null,
+        device_id: r.device_id
+      }));
+    }
+  }
+
+  if (!details || details.length === 0) {
     tbody.innerHTML = `<tr><td colspan="7" class="empty-row">Không có dữ liệu điểm danh ngày ${fmtDate(dateStr)}</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = data.details.map((d, i) => {
+  tbody.innerHTML = details.map((d, i) => {
     let statusBadge = '<span class="status-pill status-present">Đúng giờ</span>';
     if (d.status === 'late') {
       statusBadge = '<span class="status-pill" style="background:rgba(234,179,8,0.15);color:#eab308;border:1px solid rgba(234,179,8,0.3)">Đi muộn</span>';

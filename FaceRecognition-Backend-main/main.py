@@ -22,17 +22,18 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import uvicorn
 
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
 # --- CẤU HÌNH DATABASE ---
 DB_HOST = os.getenv("DB_HOST", "localhost")
 DB_NAME = os.getenv("DB_NAME", "postgres")
 DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASS", "123456")
+DB_PASS = os.getenv("DB_PASS", "")
 DB_PORT = os.getenv("DB_PORT", "5432")
 
-# Ngưỡng nhận diện L2 cho Facenet512 (vector chưa normalize)
-DISTANCE_THRESHOLD = 23.5
+# Ngưỡng nhận diện Cosine Distance cho Facenet512 (chính xác hơn L2, tránh lỗi hút nhầm người lạ)
+DISTANCE_THRESHOLD = float(os.environ.get("DISTANCE_THRESHOLD", "0.305"))
+MARGIN_THRESHOLD = float(os.environ.get("MARGIN_THRESHOLD", "0.03"))
 
 # Độ trễ cho phép (phút) trước khi coi là "đi trễ"
 LATE_GRACE_MINUTES = 5
@@ -170,7 +171,9 @@ def process_attendance(device_id: str, vector_list: list) -> dict:
                 "message": "Kích thước Vector không hợp lệ (cần 512 chiều)"
             }
 
-        face_vector = np.array(vector_list)
+        face_vector = np.array(vector_list, dtype=np.float32)
+        if not np.isfinite(face_vector).all() or np.linalg.norm(face_vector) == 0:
+            return {"status": "error", "message": "Vector không hợp lệ"}
         now         = datetime.now()
         today_str   = now.strftime("%Y-%m-%d")
         current_time = now.time()
@@ -195,35 +198,36 @@ def process_attendance(device_id: str, vector_list: list) -> dict:
             tenant_filter_sql = "AND tenant_id = %s"
             tenant_filter_val = (tenant_id,)
 
-        # --- Bước 2: Tìm sinh viên có vector gần nhất (L2) trong cùng tenant ---
+        # --- Bước 2: Tìm sinh viên có vector gần nhất (Cosine Distance) trong cùng tenant ---
         search_query = f"""
-            SELECT student_id, full_name, (face_vector <-> %s) AS distance
+            SELECT student_id, full_name, (face_vector <=> %s) AS distance
             FROM students
-            WHERE 1=1 {tenant_filter_sql}
-            ORDER BY face_vector <-> %s
-            LIMIT 1;
+            WHERE face_vector IS NOT NULL {tenant_filter_sql}
+            ORDER BY face_vector <=> %s
+            LIMIT 2;
         """
         cur.execute(search_query, (face_vector, *tenant_filter_val, face_vector))
-        result = cur.fetchone()
+        results = cur.fetchall()
 
-        if not result:
+        if not results:
             return {
                 "status":  "error",
                 "message": "Chưa có sinh viên nào trong CSDL để so sánh."
             }
 
-        student_id, full_name, distance = result
+        student_id, full_name, distance = results[0]
+        is_ambiguous = len(results) > 1 and (results[1][2] - distance) < MARGIN_THRESHOLD
 
-        # --- Bước 3: So sánh với ngưỡng ---
-        if distance > DISTANCE_THRESHOLD:
+        # --- Bước 3: So sánh với ngưỡng và độ chênh lệch Top-1 vs Top-2 ---
+        if distance > DISTANCE_THRESHOLD or is_ambiguous:
             return {
                 "status":   "warning",
-                "message":  "Không nhận diện được (Người lạ). Khoảng cách quá xa.",
-                "distance": round(distance, 2)
+                "message":  "Không xác định – Người lạ",
+                "distance": round(distance, 4)
             }
 
-        # --- Bước 4: Tính độ tin cậy ---
-        similarity_percent = max(0.0, 100.0 - (distance * 1.5))
+        # --- Bước 4: Tính điểm tương đồng cosine hiển thị (không phải xác suất đúng) ---
+        similarity_percent = max(0.0, min(100.0, (1.0 - distance) * 100.0))
 
         # --- Bước 5: Xác định check_in hay check_out ---
         attendance_type = determine_attendance_type(cur, student_id, tenant_id, today_str) \

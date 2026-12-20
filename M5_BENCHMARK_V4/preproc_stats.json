@@ -1,0 +1,22 @@
+{
+  "A_Resize_Direct": {
+    "detected": 100,
+    "total": 100
+  },
+  "B_Haar_Crop": {
+    "detected": 88,
+    "total": 100
+  },
+  "C_Haar_Crop_Pad10": {
+    "detected": 88,
+    "total": 100
+  },
+  "D_Haar_Align": {
+    "detected": 88,
+    "total": 100
+  },
+  "E_Pi_Pipeline": {
+    "detected": 88,
+    "total": 100
+  }
+}

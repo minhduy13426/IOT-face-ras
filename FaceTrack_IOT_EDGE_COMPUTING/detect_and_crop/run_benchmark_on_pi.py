@@ -24,7 +24,7 @@ if Interpreter is None:
 # 3. Thu tensorflow.lite
 if Interpreter is None:
     try:
-        import tensorflow.lite as tflite
+        from tensorflow import lite as tflite
         Interpreter = tflite.Interpreter
     except Exception as e:
         print(f"[!] Loi import tensorflow: {e}")

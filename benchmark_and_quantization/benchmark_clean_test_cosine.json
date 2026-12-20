@@ -1,0 +1,18 @@
+{
+  "test_groups": 20,
+  "mean_cosine_fidelity_pct": 99.43,
+  "fp32": {
+    "pos_pairs": 200,
+    "neg_pairs": 190,
+    "best_accuracy_pct": 71.79,
+    "best_cosine_threshold": 0.37,
+    "acc_at_backend_0_37_pct": 71.79
+  },
+  "int8": {
+    "pos_pairs": 200,
+    "neg_pairs": 190,
+    "best_accuracy_pct": 73.08,
+    "best_cosine_threshold": 0.39,
+    "acc_at_backend_0_37_pct": 70.77
+  }
+}

@@ -1,0 +1,6 @@
+numpy==1.26.2
+tensorflow==2.15.0
+deepface==0.0.84
+opencv-python==4.10.0.84
+psutil
+matplotlib

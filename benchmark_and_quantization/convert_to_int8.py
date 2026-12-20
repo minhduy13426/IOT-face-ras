@@ -2,7 +2,7 @@
 """
 Script thuc hien Post-Training Quantization (PTQ) INT8 cho mo hinh FaceNet512
 Xay dung tu DeepFace.build_model("Facenet512")
-Su dung tap du lieu hieu chuan (Representative Dataset) tu dataset_test/
+Su dung tap du lieu hieu chuan (Representative Dataset) tu dataset_calibration/
 Luu ra: facenet512_int8.tflite
 """
 import os
@@ -24,17 +24,15 @@ import tensorflow as tf
 from deepface import DeepFace
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATASET_DIR = os.path.join(BASE_DIR, "dataset_test")
-OUTPUT_BENCHMARK = os.path.join(BASE_DIR, "benchmark_and_quantization", "facenet512_int8.tflite")
-OUTPUT_ROOT = os.path.join(BASE_DIR, "facenet512_int8.tflite")
-OUTPUT_EDGE = os.path.join(BASE_DIR, "FaceTrack_IOT_EDGE_COMPUTING-http", "detect_and_crop", "facenet512_int8.tflite")
+DATASET_DIR = os.environ.get("CALIBRATION_DIR", os.path.join(BASE_DIR, "dataset_calibration"))
+OUTPUT_EDGE = os.path.join(BASE_DIR, "FaceTrack_IOT_EDGE_COMPUTING", "detect_and_crop", "facenet512_int8.tflite")
 
-# 1. Thu thap anh tu dataset_test de lam Representative Dataset
-image_paths = glob.glob(os.path.join(DATASET_DIR, "*", "*.jpg"))
-print(f"[INFO] Tim thay {len(image_paths)} anh tu dataset_test lam tap hieu chuan Representative Dataset.")
+# 1. Thu thap anh tu dataset_calibration de lam Representative Dataset
+image_paths = sorted(glob.glob(os.path.join(DATASET_DIR, "*", "*.jpg")))
+print(f"[INFO] Tim thay {len(image_paths)} anh tu dataset_calibration lam tap hieu chuan Representative Dataset.")
 
 if len(image_paths) == 0:
-    print("[ERROR] Khong tim thay anh trong dataset_test! Vui long kiem tra lai duong dan.")
+    print("[ERROR] Khong tim thay anh trong dataset_calibration! Vui long kiem tra lai duong dan.")
     sys.exit(1)
 
 def representative_dataset_gen():
@@ -90,7 +88,7 @@ tflite_int8_model = converter.convert()
 
 # 4. Ghi file mo hinh INT8 ra cac thu muc can thiet
 print("\n[STEP 3/3] Luu file mo hinh INT8...")
-targets = [OUTPUT_BENCHMARK, OUTPUT_ROOT, OUTPUT_EDGE]
+targets = [os.environ.get("INT8_OUTPUT", os.path.join(BASE_DIR, "benchmark_and_quantization", "generated", "facenet512_int8.tflite"))]
 
 for target in targets:
     os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -100,7 +98,7 @@ for target in targets:
     print(f"[SUCCESS] Da luu: {target} ({sz_mb:.2f} MB)")
 
 # 5. So sanh dung luong voi ban FP32
-fp32_path = os.path.join(BASE_DIR, "facenet512.tflite")
+fp32_path = os.path.join(BASE_DIR, "FaceTrack_IOT_EDGE_COMPUTING", "detect_and_crop", "facenet512.tflite")
 if os.path.exists(fp32_path):
     fp32_mb = os.path.getsize(fp32_path) / (1024 * 1024)
     int8_mb = len(tflite_int8_model) / (1024 * 1024)
