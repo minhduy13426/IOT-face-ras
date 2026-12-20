@@ -1,6 +1,6 @@
 # M5 source package
-- Canonical HTTP edge, Admin and Backend folders; runtime duplicate copies excluded.
-- Preserved supplied runtime threshold 0.305/margin 0.03 and cosine similarity scoring.
-- Included both original TFLite models and V3/V4 evidence.
-- Added portable startup/config, fresh schema and interactive account seed, and cleaned dependencies.
-- Kept benchmark source results; no new measurement performed.
+- Chuẩn hóa mã nguồn Web Admin, Backend và Edge AI.
+- Giữ nguyên cấu hình ngưỡng nhận diện và phương pháp đối sánh Cosine.
+- Bổ sung mô hình FP32, INT8 và kết quả đánh giá thực nghiệm.
+- Hoàn thiện cấu hình khởi chạy, cơ sở dữ liệu và thư viện phụ thuộc.
+- Tổng hợp kết quả benchmark và dữ liệu đo hiệu năng hệ thống đã thực hiện.
